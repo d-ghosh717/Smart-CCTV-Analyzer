@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>CCTV Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        :root {
+            --bg: #0d0f14;
+            --surface: #141720;
+            --card: #1a1d2e;
+            --border: #252840;
+            --text: #e2e8f0;
+            --muted: #566080;
+            --accent: #5b6af0;
+            --green: #22c55e;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+            --blue: #3b82f6;
+            --purple: #a855f7;
+            --orange: #f97316;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, sans-serif;
+            font-size: 14px;
+            min-height: 100vh
+        }
+
+        /* ── Source Selector Screen ─────────────────────────────────────── */
+        #source-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            gap: 32px;
+            padding: 24px;
+        }
+
+        #source-screen h1 {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -.02em
+        }
+
+        #source-screen h1 span {
+            color: var(--accent)
+        }
+
+        .source-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            width: 100%;
+            max-width: 560px
+        }
+
+        .src-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 28px 20px;
+            cursor: pointer;
+            text-align: center;
+            transition: border-color .2s, transform .15s;
+        }
+
+        .src-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px)
+        }
+
+        .src-card .icon {
+            font-size: 36px;
+            margin-bottom: 12px
+        }
+
+        .src-card h3 {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 6px
+        }
+
+        .src-card p {
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.5
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            max-width: 560px;
+            color: var(--muted);
+            font-size: 12px
+        }
+
+        .divider::before,
+        .divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--border)
+        }
+
+        .rtsp-row {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+            max-width: 560px
+        }
+
+        .rtsp-row input {
+            flex: 1;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            color: var(--text);
+            font-size: 14px;
+            outline: none;
+        }
+
+        .rtsp-row input:focus {
+            border-color: var(--accent)
+        }
+
+        .rtsp-row input::placeholder {
+            color: var(--muted)
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 22px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity .15s;
+            white-space: nowrap;
+        }
+
+        .btn-primary:hover {
+            opacity: .85
+        }
+
+        .btn-sm {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: border-color .2s, color .2s;
+        }
+
+        .btn-sm:hover {
+            border-color: var(--accent);
+            color: var(--text)
+        }
+
+        /* Hidden file input trick */
+        #file-input {
+            display: none
+        }
+
+        /* ── Dashboard ──────────────────────────────────────────────────── */
+        #dashboard {
+            display: none;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden
+        }
+
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px
+        }
+
+        .logo {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: -.01em
+        }
+
+        .logo span {
+            color: var(--accent)
+        }
+
+        .source-badge {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px
+        }
+
+        .fps-pill {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--green);
+        }
+
+        .time-badge {
+            font-size: 13px;
+            color: var(--muted)
+        }
+
+        .dot-live {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: blink 2s infinite
+        }
+
+        @keyframes blink {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .3
+            }
+        }
+
+        .main {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 14px;
+            padding: 14px;
+            flex: 1;
+            overflow: hidden;
+            min-height: 0
+        }
+
+        /* Video panel */
+        .video-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-height: 0
+        }
+
+        .video-wrap {
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border);
+        }
+
+        .video-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block
+        }
+
+        .counters {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px
+        }
+
+        .counter {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 8px;
+            text-align: center;
+        }
+
+        .counter .n {
+            font-size: 26px;
+            font-weight: 800;
+            line-height: 1
+        }
+
+        .counter .l {
+            font-size: 10px;
+            color: var(--muted);
+            margin-top: 3px;
+            text-transform: uppercase;
+            letter-spacing: .06em
+        }
+
+        .c-people .n {
+            color: var(--green)
+        }
+
+        .c-vehicle .n {
+            color: var(--blue)
+        }
+
+        .c-animal .n {
+            color: var(--yellow)
+        }
+
+        .c-bird .n {
+            color: var(--purple)
+        }
+
+        .c-object .n {
+            color: var(--muted)
+        }
+
+        /* Right panel */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+            min-height: 0
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            flex-shrink: 0;
+        }
+
+        .card-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            margin-bottom: 10px
+        }
+
+        /* Events */
+        .events-list {
+            max-height: 130px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 5px
+        }
+
+        .event-item {
+            padding: 6px 10px;
+            border-radius: 6px;
+            background: var(--surface);
+            font-size: 12px;
+            line-height: 1.4;
+            border-left: 3px solid var(--yellow);
+        }
+
+        .event-item.fight {
+            border-color: var(--red);
+            color: #fca5a5
+        }
+
+        .event-item.crowd {
+            border-color: var(--blue)
+        }
+
+        .no-events {
+            font-size: 12px;
+            color: var(--muted);
+            padding: 8px 0
+        }
+
+        /* Detection table */
+        .det-wrap {
+            max-height: 180px;
+            overflow-y: auto
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px
+        }
+
+        th {
+            color: var(--muted);
+            font-weight: 500;
+            text-align: left;
+            padding: 4px 6px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap
+        }
+
+        td {
+            padding: 5px 6px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+            white-space: nowrap
+        }
+
+        tr:last-child td {
+            border: none
+        }
+
+        .color-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+            vertical-align: middle;
+            border: 1px solid #ffffff22;
+        }
+
+        .beh-tag {
+            font-size: 10px;
+            background: #2d1f0a;
+            color: var(--yellow);
+            border-radius: 4px;
+            padding: 1px 5px;
+        }
+
+        /* Chart */
+        .chart-box {
+            height: 130px;
+            position: relative
+        }
+
+        /* Bottom bar */
+        .bottom-bar {
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding: 8px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .bottom-bar .info {
+            font-size: 12px;
+            color: var(--muted)
+        }
+
+        /* Color map for dots */
+        .col-red {
+            background: #ef4444
+        }
+
+        .col-blue {
+            background: #3b82f6
+        }
+
+        .col-green {
+            background: #22c55e
+        }
+
+        .col-white {
+            background: #f8fafc;
+            border-color: #666 !important
+        }
+
+        .col-black {
+            background: #1f2937
+        }
+
+        .col-yellow {
+            background: #f59e0b
+        }
+
+        .col-orange {
+            background: #f97316
+        }
+
+        .col-purple {
+            background: #a855f7
+        }
+
+        .col-gray {
+            background: #64748b
+        }
+
+        .col-brown {
+            background: #92400e
+        }
+
+        .col-pink {
+            background: #ec4899
+        }
+
+        .col-cyan {
+            background: #06b6d4
+        }
+
+        .col-default {
+            background: #475569
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ══════════════════════════════════════════════════════════════
+     SOURCE SELECTOR SCREEN
+════════════════════════════════════════════════════════════════ -->
+    <div id="source-screen">
+        <h1>CCTV <span>Analyzer</span></h1>
+
+        <div class="source-cards">
+            <div class="src-card" onclick="startWebcam()">
+                <div class="icon">📷</div>
+                <h3>Live Camera</h3>
+                <p>Use your default webcam or connected USB camera for real-time analysis</p>
+            </div>
+            <div class="src-card" onclick="document.getElementById('file-input').click()">
+                <div class="icon">🎬</div>
+                <h3>Upload Video</h3>
+                <p>Analyze any MP4, AVI, MOV or MKV video file from your computer</p>
+            </div>
+        </div>
+
+        <input type="file" id="file-input" accept="video/*" onchange="startVideo(this)">
+
+        <div class="divider">or enter stream URL</div>
+
+        <div class="rtsp-row">
+            <input type="text" id="rtsp-url" placeholder="rtsp://192.168.1.10:554/stream  or  http://...">
+            <button class="btn-primary" onclick="startRtsp()">Connect</button>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+     DASHBOARD
+════════════════════════════════════════════════════════════════ -->
+    <div id="dashboard">
+        <header>
+            <div class="header-left">
+                <div class="logo">CCTV <span>Analyzer</span></div>
+                <div class="source-badge" id="source-label">–</div>
+                <div class="dot-live"></div>
+            </div>
+            <div class="header-right">
+                <span class="time-badge" id="ts">–</span>
+                <span class="fps-pill" id="fps-badge">– FPS</span>
+                <button class="btn-sm" onclick="goBack()">⬅ Change Source</button>
+                <a class="btn-primary" href="/api/export" download style="font-size:12px;padding:7px 14px;border-radius:8px;
+                text-decoration:none">Export CSV</a>
+            </div>
+        </header>
+
+        <div class="main">
+            <!-- Left -->
+            <div class="video-panel">
+                <div class="video-wrap">
+                    <img id="feed" src="" alt="stream">
+                </div>
+                <div class="counters">
+                    <div class="counter c-people">
+                        <div class="n" id="cnt-human">0</div>
+                        <div class="l">People</div>
+                    </div>
+                    <div class="counter c-vehicle">
+                        <div class="n" id="cnt-vehicle">0</div>
+                        <div class="l">Vehicles</div>
+                    </div>
+                    <div class="counter c-animal">
+                        <div class="n" id="cnt-animal">0</div>
+                        <div class="l">Animals</div>
+                    </div>
+                    <div class="counter c-bird">
+                        <div class="n" id="cnt-bird">0</div>
+                        <div class="l">Birds</div>
+                    </div>
+                    <div class="counter c-object">
+                        <div class="n" id="cnt-object">0</div>
+                        <div class="l">Objects</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right -->
+            <div class="right-panel">
+
+                <div class="card">
+                    <div class="card-title">Trend (last 60 frames)</div>
+                    <div class="chart-box">
+                        <canvas id="trend-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">Live Events</div>
+                    <div class="events-list" id="events-list">
+                        <div class="no-events">No events yet</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">Detections</div>
+                    <div class="det-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Object</th>
+                                    <th>Color</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="det-tbody">
+                                <tr>
+                                    <td colspan="4" style="color:var(--muted);padding:10px 6px">
+                                        Waiting…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="bottom-bar">
+            <span class="info" id="bottom-info">Analyzing stream…</span>
+            <span class="info">http://localhost:5000</span>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════════════════ -->
+    <script>
+        // ── Chart ─────────────────────────────────────────────────────────
+        const ctx = document.getElementById('trend-chart').getContext('2d');
+        const mkDS = (label, color) => ({
+            label, borderColor: color,
+            backgroundColor: color + '18',
+            data: new Array(60).fill(0),
+            fill: true, tension: 0.4,
+            pointRadius: 0, borderWidth: 1.5,
+        });
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Array.from({ length: 60 }, (_, i) => i),
+                datasets: [
+                    mkDS('People', '#22c55e'),
+                    mkDS('Vehicles', '#3b82f6'),
+                    mkDS('Objects', '#566080'),
+                ],
+            },
+            options: {
+                animation: false,
+                responsive: true, maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: '#566080', boxWidth: 10, font: { size: 10 } } }
+                },
+                scales: {
+                    x: { display: false },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { color: '#566080', font: { size: 10 }, maxTicksLimit: 4 },
+                        grid: { color: '#1a1d2e' }
+                    },
+                },
+            },
+        });
+
+        function pushChart(p, v, o) {
+            [chart.data.datasets[0].data,
+            chart.data.datasets[1].data,
+            chart.data.datasets[2].data].forEach((arr, i) => {
+                arr.shift(); arr.push([p, v, o][i]);
+            });
+            chart.update('none');
+        }
+
+        // ── Color dot helper ──────────────────────────────────────────────
+        const COLOR_MAP = {
+            'Red': 'col-red', 'Blue': 'col-blue', 'Green': 'col-green',
+            'White': 'col-white', 'Black': 'col-black', 'Yellow': 'col-yellow',
+            'Orange': 'col-orange', 'Purple': 'col-purple', 'Gray': 'col-gray',
+            'Brown': 'col-brown', 'Pink': 'col-pink', 'Cyan': 'col-cyan',
+            'Light Gray': 'col-gray', 'Dark Gray': 'col-gray',
+        };
+        function colorDot(name) {
+            const cls = COLOR_MAP[name] || 'col-default';
+            return `<span class="color-dot ${cls}"></span>${name || '–'}`;
+        }
+
+        // ── Source selection ──────────────────────────────────────────────
+        function showDashboard(label) {
+            document.getElementById('source-screen').style.display = 'none';
+            const dash = document.getElementById('dashboard');
+            dash.style.display = 'flex';
+            document.getElementById('source-label').textContent = label;
+            // Start the MJPEG feed
+            document.getElementById('feed').src = '/video_feed?' + Date.now();
+        }
+
+        function goBack() {
+            document.getElementById('dashboard').style.display = 'none';
+            document.getElementById('source-screen').style.display = 'flex';
+            document.getElementById('feed').src = '';
+            fetch('/api/set_source', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ source: 'stop' })
+            }).catch(() => { });
+        }
+
+        function startWebcam() {
+            fetch('/api/set_source', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ source: 'webcam' })
+            }).then(r => r.json()).then(d => {
+                if (d.ok) showDashboard('Webcam');
+                else alert('Failed to open webcam: ' + (d.error || ''));
+            }).catch(() => alert('Server not ready'));
+        }
+
+        function startVideo(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('video', file);
+            fetch('/api/upload_video', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(d => {
+                    if (d.ok) showDashboard('📄 ' + file.name);
+                    else alert('Upload failed: ' + (d.error || ''));
+                });
+            input.value = '';
+        }
+
+        function startRtsp() {
+            const url = document.getElementById('rtsp-url').value.trim();
+            if (!url) return;
+            fetch('/api/set_source', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ source: url })
+            }).then(r => r.json()).then(d => {
+                if (d.ok) showDashboard('Stream: ' + url.slice(0, 30));
+                else alert('Cannot connect: ' + (d.error || ''));
+            });
+        }
+
+        // ── SocketIO updates ──────────────────────────────────────────────
+        const socket = io();
+
+        socket.on('frame_stats', ({ stats, events }) => {
+            if (!stats) return;
+            const c = stats.counts || {};
+
+            document.getElementById('cnt-human').textContent = c.human || 0;
+            document.getElementById('cnt-vehicle').textContent = c.vehicle || 0;
+            document.getElementById('cnt-animal').textContent = c.animal || 0;
+            document.getElementById('cnt-bird').textContent = c.bird || 0;
+            document.getElementById('cnt-object').textContent = c.object || 0;
+            document.getElementById('fps-badge').textContent =
+                (stats.fps || 0).toFixed(1) + ' FPS';
+            document.getElementById('ts').textContent = stats.time || '';
+
+            const total = Object.values(c).reduce((a, b) => a + b, 0);
+            document.getElementById('bottom-info').textContent =
+                `${total} objects tracked · model ${stats.model || 'yolov8s'}`;
+
+            pushChart(c.human || 0, c.vehicle || 0, c.object || 0);
+
+            // Events
+            const evList = document.getElementById('events-list');
+            if (events && events.length) {
+                evList.innerHTML = events.slice(0, 12).map(e => {
+                    const cls = e.includes('Fight') || e.includes('Violence') ? 'fight'
+                        : e.includes('Crowd') ? 'crowd' : '';
+                    return `<div class="event-item ${cls}">${e}</div>`;
+                }).join('');
+            }
+
+            // Detections table
+            const dets = stats.detections || [];
+            const tbody = document.getElementById('det-tbody');
+            if (dets.length) {
+                tbody.innerHTML = dets.slice(0, 18).map(d =>
+                    `<tr>
+        <td style="color:var(--muted)">#${d.track_id}</td>
+        <td>${d.class_name}</td>
+        <td>${colorDot(d.color_name)}</td>
+        <td>${d.behavior
+                        ? `<span class="beh-tag">${d.behavior}</span>`
+                        : (d.face_id && d.face_id !== 'Unknown'
+                            ? `<span class="beh-tag" style="background:#0c1a2e;
+                 color:#60a5fa">${d.face_id}</span>`
+                            : '<span style="color:var(--muted)">–</span>')
+                    }</td>
+      </tr>`
+                ).join('');
+            }
+        });
+    </script>
+</body>
+
+</html>

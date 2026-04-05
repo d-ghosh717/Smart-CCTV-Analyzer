@@ -1,0 +1,8 @@
+{"time": "16:56:46", "fps": 7.5, "counts": {"vehicle": 11}, "colors": {"vehicle": {"Blue": 9, "White": 1, "Black": 1}}, "classes": {"vehicle": {"car": 11}}, "events": ["24 vehicles seen in last 10s"]}
+{"time": "16:56:52", "fps": 5.5, "counts": {"vehicle": 12}, "colors": {"vehicle": {"Blue": 10, "White": 2}}, "classes": {"vehicle": {"car": 12}}, "events": ["24 vehicles seen in last 10s"]}
+{"time": "16:56:58", "fps": 5.0, "counts": {"vehicle": 12}, "colors": {"vehicle": {"Blue": 10, "Black": 1, "White": 1}}, "classes": {"vehicle": {"car": 12}}, "events": ["16 vehicles seen in last 10s"]}
+{"time": "16:57:07", "fps": 4.0, "counts": {"vehicle": 11}, "colors": {"vehicle": {"Blue": 9, "Red": 2}}, "classes": {"vehicle": {"car": 11}}, "events": ["13 vehicles seen in last 10s"]}
+{"time": "16:57:14", "fps": 4.5, "counts": {"vehicle": 9}, "colors": {"vehicle": {"Blue": 8, "White": 1}}, "classes": {"vehicle": {"car": 9}}, "events": ["15 vehicles seen in last 10s"]}
+{"time": "16:57:20", "fps": 5.0, "counts": {"vehicle": 6}, "colors": {"vehicle": {"Blue": 6}}, "classes": {"vehicle": {"car": 6}}, "events": ["13 vehicles seen in last 10s"]}
+{"time": "16:57:28", "fps": 4.0, "counts": {"vehicle": 10}, "colors": {"vehicle": {"Blue": 9, "Black": 1}}, "classes": {"vehicle": {"car": 10}}, "events": ["13 vehicles seen in last 10s"]}
+{"time": "16:57:35", "fps": 4.0, "counts": {"vehicle": 8}, "colors": {"vehicle": {"Blue": 7, "Red": 1}}, "classes": {"vehicle": {"car": 8}}, "events": ["13 vehicles seen in last 10s"]}
